@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.4.0](https://github.com/MapColonies/cleaner/compare/v1.3.0...v1.4.0) (2026-11-29)
+
+
+### Features
+
+* cleaner deletion metrics (MAPCO-11950) ([#42](https://github.com/MapColonies/cleaner/issues/42)) ([11fa6d2](https://github.com/MapColonies/cleaner/commit/11fa6d219a308e75a50c6a1f1aff2f5b3b196dfc))
+* cleaner Grafana dashboard (MAPCO-11951) ([#43](https://github.com/MapColonies/cleaner/issues/43)) ([#46](https://github.com/MapColonies/cleaner/issues/46)) ([f8907bb](https://github.com/MapColonies/cleaner/commit/f8907bb99143fb22a5aed48469df0b815b11ce03))
+
 ## [1.3.0](https://github.com/MapColonies/cleaner/compare/v1.2.1...v1.3.0) (2026-10-05)
 
 
