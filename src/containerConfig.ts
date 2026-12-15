@@ -88,6 +88,7 @@ export const registerExternalValues = async (options?: RegisterOptions): Promise
             heartbeatUrl: queueConfig.heartbeatBaseUrl,
             dequeueIntervalMs: queueConfig.dequeueIntervalMs,
             heartbeatIntervalMs: queueConfig.heartbeatIntervalMs,
+            jobStatusPoll: queueConfig.jobStatusPoll,
           });
         }),
       },

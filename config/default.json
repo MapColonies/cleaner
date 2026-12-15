@@ -50,7 +50,11 @@
     "jobManagerBaseUrl": "http://localhost:8081",
     "heartbeatBaseUrl": "http://localhost:8082",
     "heartbeatIntervalMs": 1000,
-    "dequeueIntervalMs": 3000
+    "dequeueIntervalMs": 3000,
+    "jobStatusPoll": {
+      "enabled": false,
+      "intervalMs": 10000
+    }
   },
   "servicesUrl": {
     "jobTracker": "http://localhost:8083"

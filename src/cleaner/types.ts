@@ -1,3 +1,4 @@
+import type { IJobStatusPollOptions } from '@map-colonies/mc-priority-queue';
 /**
  * Worker capability pair - a single job/task combination this worker handles.
  */
@@ -58,6 +59,7 @@ export interface QueueConfig {
   heartbeatBaseUrl: string;
   heartbeatIntervalMs: number;
   dequeueIntervalMs: number;
+  jobStatusPoll: IJobStatusPollOptions;
 }
 
 /**
