@@ -116,6 +116,7 @@ export class TaskPoller implements IWorker {
         taskId: task.id,
         jobType: pair.jobType,
         taskType: pair.taskType,
+        signal: this.queueClient.getSignal(task.id),
       });
       strategyName = strategy.name;
 

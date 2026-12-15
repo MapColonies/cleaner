@@ -49,6 +49,7 @@ export function createMockQueueClient(): QueueClient {
     ack: vi.fn().mockResolvedValue(undefined),
     reject: vi.fn().mockResolvedValue(undefined),
     updateProgress: vi.fn().mockResolvedValue(undefined),
+    getSignal: vi.fn().mockReturnValue(undefined),
   } as unknown as QueueClient;
 }
 

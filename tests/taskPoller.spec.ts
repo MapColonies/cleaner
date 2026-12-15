@@ -111,6 +111,20 @@ describe('TaskPoller', () => {
       expect(jobTrackerClient.notify).toHaveBeenCalledWith(task.id);
     });
 
+    it("passes the task's abort signal to the strategy in its context", async () => {
+      const task = buildTask({ attempts: 1 });
+      const { signal } = new AbortController();
+      vi.mocked(queueClient.getSignal).mockReturnValue(signal);
+      vi.mocked(strategyFactory.resolveWithContext).mockReturnValue(buildMockStrategy());
+      vi.mocked(queueClient.dequeue).mockResolvedValue(task);
+      stopOnAck();
+
+      await poller.start();
+
+      expect(queueClient.getSignal).toHaveBeenCalledWith(task.id);
+      expect(strategyFactory.resolveWithContext).toHaveBeenCalledWith(expect.objectContaining({ taskId: task.id, signal }));
+    });
+
     it('skips an erroring pair and continues to the next', async () => {
       pollingPairs = [buildPair({ jobType: 'Job_A', taskType: 'task-a' }), buildPair({ jobType: 'Job_B', taskType: 'task-b' })];
       poller = createTaskPoller({ queueClient, strategyFactory, errorHandler, pollingPairs, jobTrackerClient });

@@ -103,6 +103,20 @@ describe('StrategyFactory', () => {
       });
     });
 
+    it('should keep the abort signal out of the logger context but give it to the strategy', () => {
+      const jobType = 'Ingestion_Update';
+      const taskType = 'tiles-deletion';
+      container.register(`${jobType}-${taskType}`, { useClass: TilesDeletionStrategy });
+      const { signal } = new AbortController();
+      const taskContext: TaskContext = { jobId: faker.string.uuid(), taskId: faker.string.uuid(), jobType, taskType, signal };
+
+      const strategy = strategyFactory.resolveWithContext(taskContext);
+
+      // eslint-disable-next-line @typescript-eslint/unbound-method
+      expect(mockLogger.child).toHaveBeenCalledWith({ jobId: taskContext.jobId, taskId: taskContext.taskId, jobType, taskType });
+      expect((strategy as unknown as { taskContext: TaskContext }).taskContext.signal).toBe(signal);
+    });
+
     it('should throw StrategyNotFoundError for unregistered task type', () => {
       const taskContext: TaskContext = {
         jobId: faker.string.uuid(),
