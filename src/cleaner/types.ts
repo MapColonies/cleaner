@@ -1,4 +1,5 @@
 import type { IJobStatusPollOptions } from '@map-colonies/mc-priority-queue';
+import type { TaskOutcome } from './metrics';
 /**
  * Worker capability pair - a single job/task combination this worker handles.
  */
@@ -71,6 +72,7 @@ export interface ErrorContext {
   attemptNumber: number;
   maxAttempts: number;
   error: unknown;
+  signal?: AbortSignal;
 }
 
 /**
@@ -78,5 +80,6 @@ export interface ErrorContext {
  */
 export interface ErrorDecision {
   shouldRetry: boolean;
+  outcome: Exclude<TaskOutcome, typeof TaskOutcome.COMPLETED>;
   reason: string;
 }

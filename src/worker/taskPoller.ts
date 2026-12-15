@@ -9,7 +9,7 @@ import type { PollingPairConfig } from '../cleaner/types';
 import { UNKNOWN_STRATEGY, type StrategyFactory, type StrategyName } from '../cleaner/strategies';
 import { UnrecoverableError, type ErrorHandler } from '../cleaner/errors';
 import type { JobTrackerClient } from '../cleaner/httpClients';
-import { TaskStatus, type CleanerMetrics } from '../cleaner/metrics';
+import { TaskOutcome, type CleanerMetrics } from '../cleaner/metrics';
 
 /**
  * TaskPoller - Simple bridge to implement IWorker using the old mc-priority-queue SDK
@@ -102,7 +102,7 @@ export class TaskPoller implements IWorker {
     const { task, pair } = dequeued;
     const startTime = Date.now();
     let strategyName: StrategyName | typeof UNKNOWN_STRATEGY = UNKNOWN_STRATEGY;
-    let status: TaskStatus;
+    let outcome: TaskOutcome;
 
     this.logger.debug({ msg: 'Task started', taskId: task.id, jobId: task.jobId });
 
@@ -130,36 +130,35 @@ export class TaskPoller implements IWorker {
 
       const durationMs = Date.now() - startTime;
       this.logger.info({ msg: 'Task completed', taskId: task.id, durationMs });
-      status = TaskStatus.COMPLETED;
+      outcome = TaskOutcome.COMPLETED;
     } catch (error) {
-      status = await this.handleTaskFailure(error, task, pair);
+      outcome = await this.handleTaskFailure(error, task, pair);
     }
 
     const durationSeconds = (Date.now() - startTime) / MS_PER_SECOND;
-    this.metrics.recordTaskCompletion({ jobType: pair.jobType, taskType: pair.taskType, strategy: strategyName }, status, durationSeconds);
+    this.metrics.recordTaskCompletion({ jobType: pair.jobType, taskType: pair.taskType, strategy: strategyName }, outcome, durationSeconds);
   }
 
-  private async handleTaskFailure(error: unknown, task: ITaskResponse<unknown>, pair: PollingPairConfig): Promise<TaskStatus> {
+  private async handleTaskFailure(error: unknown, task: ITaskResponse<unknown>, pair: PollingPairConfig): Promise<TaskOutcome> {
     const decision = this.errorHandler.handleError({
       jobId: task.jobId,
       taskId: task.id,
       attemptNumber: task.attempts,
       maxAttempts: pair.maxAttempts,
       error,
+      signal: this.queueClient.getSignal(task.id),
     });
-
-    const status = decision.shouldRetry ? TaskStatus.RETRIED : TaskStatus.FAILED;
 
     try {
       await this.queueClient.reject(task.jobId, task.id, decision.shouldRetry, decision.reason);
     } catch (rejectError) {
       this.logger.error({ msg: 'Failed to reject task', taskId: task.id, error: rejectError });
-      return status;
+      return decision.outcome;
     }
 
-    if (!decision.shouldRetry) {
+    if (decision.outcome === TaskOutcome.FAILED) {
       await this.jobTrackerClient.notify(task.id);
     }
-    return status;
+    return decision.outcome;
   }
 }

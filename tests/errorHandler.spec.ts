@@ -1,6 +1,8 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { faker } from '@faker-js/faker';
 import { jsLogger } from '@map-colonies/js-logger';
+import { TaskCancelledError } from '@map-colonies/mc-priority-queue';
+import { TaskOutcome } from '@src/cleaner/metrics';
 import { toError, ErrorHandler, RecoverableError, UnrecoverableError, ValidationError } from '../src/cleaner/errors';
 import type { ErrorContext } from '../src/cleaner/types';
 
@@ -27,6 +29,7 @@ describe('ErrorHandler', () => {
         const decision = errorHandler.handleError(context);
 
         expect(decision.shouldRetry).toBe(false);
+        expect(decision.outcome).toBe(TaskOutcome.FAILED);
       });
 
       it('should not retry even on first attempt', () => {
@@ -36,6 +39,56 @@ describe('ErrorHandler', () => {
         const decision = errorHandler.handleError(context);
 
         expect(decision.shouldRetry).toBe(false);
+        expect(decision.outcome).toBe(TaskOutcome.FAILED);
+      });
+    });
+
+    describe('cancellation handling', () => {
+      const abortedSignal = (reason: unknown): AbortSignal => {
+        const controller = new AbortController();
+        controller.abort(reason);
+        return controller.signal;
+      };
+
+      it("should classify any error as cancelled once the task's signal fired, taking the cause from the signal", () => {
+        const signal = abortedSignal(new TaskCancelledError('JobAborted', baseContext.jobId, baseContext.taskId));
+        const context: ErrorContext = { ...baseContext, error: new RecoverableError('provider failed on the last round'), signal };
+
+        const decision = errorHandler.handleError(context);
+
+        expect(decision).toEqual({ shouldRetry: false, outcome: TaskOutcome.CANCELLED, reason: 'Task cancelled: JobAborted' });
+      });
+
+      it('should classify the error thrown by signal.throwIfAborted() as cancelled', () => {
+        const signal = abortedSignal(new TaskCancelledError('JobExpired', baseContext.jobId, baseContext.taskId));
+        let error: unknown;
+        try {
+          signal.throwIfAborted();
+        } catch (err) {
+          error = err;
+        }
+
+        const decision = errorHandler.handleError({ ...baseContext, error, signal });
+
+        expect(decision).toEqual({ shouldRetry: false, outcome: TaskOutcome.CANCELLED, reason: 'Task cancelled: JobExpired' });
+      });
+
+      it('should classify an unrecoverable error as cancelled, not failed, once the signal fired', () => {
+        const signal = abortedSignal(new TaskCancelledError('JobNotFound', baseContext.jobId, baseContext.taskId));
+        const context: ErrorContext = { ...baseContext, error: new UnrecoverableError('bucket gone'), signal };
+
+        const decision = errorHandler.handleError(context);
+
+        expect(decision).toEqual({ shouldRetry: false, outcome: TaskOutcome.CANCELLED, reason: 'Task cancelled: JobNotFound' });
+      });
+
+      it('should retry if the signal has not fired and max attempts not reached', () => {
+        const signal = new AbortController().signal;
+
+        const decision = errorHandler.handleError({ ...baseContext, attemptNumber: 1, error: new Error('boom'), signal });
+
+        expect(decision.shouldRetry).toBe(true);
+        expect(decision.outcome).toBe(TaskOutcome.RETRIED);
       });
     });
 
@@ -47,6 +100,7 @@ describe('ErrorHandler', () => {
         const decision = errorHandler.handleError(context);
 
         expect(decision.shouldRetry).toBe(true);
+        expect(decision.outcome).toBe(TaskOutcome.RETRIED);
       });
 
       it('should not retry when max attempts reached', () => {
@@ -56,6 +110,7 @@ describe('ErrorHandler', () => {
         const decision = errorHandler.handleError(context);
 
         expect(decision.shouldRetry).toBe(false);
+        expect(decision.outcome).toBe(TaskOutcome.FAILED);
       });
 
       it('should retry on second attempt if max is 3', () => {
@@ -65,6 +120,7 @@ describe('ErrorHandler', () => {
         const decision = errorHandler.handleError(context);
 
         expect(decision.shouldRetry).toBe(true);
+        expect(decision.outcome).toBe(TaskOutcome.RETRIED);
         expect(decision.reason).toContain('2/3');
       });
     });
@@ -77,6 +133,7 @@ describe('ErrorHandler', () => {
         const decision = errorHandler.handleError(context);
 
         expect(decision.shouldRetry).toBe(true);
+        expect(decision.outcome).toBe(TaskOutcome.RETRIED);
       });
 
       it('should not retry unknown errors when max attempts reached', () => {
@@ -86,6 +143,7 @@ describe('ErrorHandler', () => {
         const decision = errorHandler.handleError(context);
 
         expect(decision.shouldRetry).toBe(false);
+        expect(decision.outcome).toBe(TaskOutcome.FAILED);
       });
     });
   });
