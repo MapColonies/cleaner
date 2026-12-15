@@ -83,13 +83,12 @@ export const registerExternalValues = async (options?: RegisterOptions): Promise
           const config = container.resolve<ConfigType>(SERVICES.CONFIG);
           const queueConfig = config.get('queue') as QueueConfig;
 
-          return new QueueClient(
-            logger,
-            queueConfig.jobManagerBaseUrl,
-            queueConfig.heartbeatBaseUrl,
-            queueConfig.dequeueIntervalMs,
-            queueConfig.heartbeatIntervalMs
-          );
+          return new QueueClient(logger, {
+            jobManagerBaseUrl: queueConfig.jobManagerBaseUrl,
+            heartbeatUrl: queueConfig.heartbeatBaseUrl,
+            dequeueIntervalMs: queueConfig.dequeueIntervalMs,
+            heartbeatIntervalMs: queueConfig.heartbeatIntervalMs,
+          });
         }),
       },
     },
