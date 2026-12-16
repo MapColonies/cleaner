@@ -129,7 +129,6 @@ env:
   queue:
     heartbeatIntervalMs: 1000
     dequeueIntervalMs: 3000
-    # Stops a running task when its job is aborted, expired or deleted (mc-priority-queue).
     jobStatusPoll:
       enabled: false
       intervalMs: 10000
