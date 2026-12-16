@@ -49,6 +49,24 @@
     "dequeueIntervalMs": {
       "__name": "QUEUE_DEQUEUE_INTERVAL_MS",
       "__format": "number"
+    },
+    "jobStatusPoll": {
+      "enabled": {
+        "__name": "QUEUE_JOB_STATUS_POLL_ENABLED",
+        "__format": "boolean"
+      },
+      "intervalMs": {
+        "__name": "QUEUE_JOB_STATUS_POLL_INTERVAL_MS",
+        "__format": "number"
+      },
+      "timeoutMs": {
+        "__name": "QUEUE_JOB_STATUS_POLL_TIMEOUT_MS",
+        "__format": "number"
+      },
+      "jitterRatio": {
+        "__name": "QUEUE_JOB_STATUS_POLL_JITTER_RATIO",
+        "__format": "number"
+      }
     }
   },
   "servicesUrl": {

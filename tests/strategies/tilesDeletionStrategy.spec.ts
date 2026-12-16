@@ -767,4 +767,64 @@ describe('TilesDeletionStrategy', () => {
       ]);
     });
   });
+
+  describe('cancellation', () => {
+    // batchSize=100, concurrency=2 → one delete round is 200 tiles; 420 tiles → rounds of 200, 200 and 20.
+    const threeRounds: S3TilesDeletionParams = { ...s3Params, ranges: [{ zoom: 5, minX: 0, maxX: 20, minY: 0, maxY: 19 }] };
+
+    function strategyWithSignal(signal: AbortSignal): TilesDeletionStrategy {
+      const storageProviders: StorageProviders = { [SourceType.FS]: MockFsProvider, [SourceType.S3]: MockS3Provider };
+      const queueClient = { updateProgress: mockUpdateProgress } as unknown as QueueClient;
+      return new TilesDeletionStrategy(
+        createMockLogger(),
+        createMockStrategyConfig(),
+        storageProviders,
+        queueClient,
+        { ...TASK_CONTEXT, signal },
+        createTestMetrics().metrics
+      );
+    }
+
+    it('should delete nothing when the task is already cancelled', async () => {
+      const controller = new AbortController();
+      const reason = new Error('job aborted');
+      controller.abort(reason);
+
+      await expect(strategyWithSignal(controller.signal).execute(threeRounds)).rejects.toBe(reason);
+
+      expect(MockS3Provider.delete).not.toHaveBeenCalled();
+    });
+
+    it('should finish the delete round in flight and start no new one once cancelled', async () => {
+      const controller = new AbortController();
+      const reason = new Error('job aborted');
+      vi.mocked(MockS3Provider.delete).mockImplementation(async () => {
+        controller.abort(reason);
+        return Promise.resolve({ failures: new Map(), deletedCount: 0 });
+      });
+
+      await expect(strategyWithSignal(controller.signal).execute(threeRounds)).rejects.toBe(reason);
+
+      // The first round's 2 batches were already running when the signal fired; they complete, nothing more starts.
+      expect(MockS3Provider.delete).toHaveBeenCalledTimes(2);
+    });
+
+    it('should not delete the last partial round once cancelled during the last full round', async () => {
+      const controller = new AbortController();
+      const reason = new Error('job aborted');
+      let deletes = 0;
+      vi.mocked(MockS3Provider.delete).mockImplementation(async () => {
+        deletes++;
+        if (deletes === 3) {
+          controller.abort(reason);
+        }
+        return Promise.resolve({ failures: new Map(), deletedCount: 0 });
+      });
+
+      await expect(strategyWithSignal(controller.signal).execute(threeRounds)).rejects.toBe(reason);
+
+      // Rounds 1 and 2 (4 batches) run; the trailing 20 tiles are not deleted.
+      expect(MockS3Provider.delete).toHaveBeenCalledTimes(4);
+    });
+  });
 });

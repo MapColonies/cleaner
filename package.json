@@ -37,7 +37,7 @@
     "@map-colonies/config": "^4.0.1",
     "@map-colonies/jobnik-sdk": "^0.1.0",
     "@map-colonies/js-logger": "^5.0.0",
-    "@map-colonies/mc-priority-queue": "^9.1.2",
+    "@map-colonies/mc-priority-queue": "https://ghatmpstorage.blob.core.windows.net/npm-packages/mc-priority-queue-c2432034a1b1ee44b35f645532c661632b3c1eb4.tgz",
     "@map-colonies/mc-utils": "^6.0.1",
     "@map-colonies/raster-shared": "^9.0.0",
     "@map-colonies/read-pkg": "^1.0.0",
