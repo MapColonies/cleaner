@@ -1,12 +1,13 @@
 /* eslint-disable @typescript-eslint/unbound-method */
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { TaskHandler as QueueClient } from '@map-colonies/mc-priority-queue';
+import { TaskHandler as QueueClient, TaskCancelledError } from '@map-colonies/mc-priority-queue';
 import type { Registry } from 'prom-client';
 import { StrategyFactory, StrategyName } from '@src/cleaner/strategies';
 import { TaskPoller } from '@src/worker/taskPoller';
 import type { PollingPairConfig } from '@src/cleaner/types';
 import { ErrorHandler, UnrecoverableError } from '@src/cleaner/errors';
 import type { JobTrackerClient } from '@src/cleaner/httpClients';
+import { TaskOutcome } from '@src/cleaner/metrics';
 import {
   createMockQueueClient,
   createMockStrategyFactory,
@@ -111,6 +112,20 @@ describe('TaskPoller', () => {
       expect(jobTrackerClient.notify).toHaveBeenCalledWith(task.id);
     });
 
+    it("passes the task's abort signal to the strategy in its context", async () => {
+      const task = buildTask({ attempts: 1 });
+      const { signal } = new AbortController();
+      vi.mocked(queueClient.getSignal).mockReturnValue(signal);
+      vi.mocked(strategyFactory.resolveWithContext).mockReturnValue(buildMockStrategy());
+      vi.mocked(queueClient.dequeue).mockResolvedValue(task);
+      stopOnAck();
+
+      await poller.start();
+
+      expect(queueClient.getSignal).toHaveBeenCalledWith(task.id);
+      expect(strategyFactory.resolveWithContext).toHaveBeenCalledWith(expect.objectContaining({ taskId: task.id, signal }));
+    });
+
     it('skips an erroring pair and continues to the next', async () => {
       pollingPairs = [buildPair({ jobType: 'Job_A', taskType: 'task-a' }), buildPair({ jobType: 'Job_B', taskType: 'task-b' })];
       poller = createTaskPoller({ queueClient, strategyFactory, errorHandler, pollingPairs, jobTrackerClient });
@@ -163,7 +178,7 @@ describe('TaskPoller', () => {
       const strategy = buildMockStrategy();
       vi.mocked(strategy.execute).mockRejectedValue(execError);
       vi.mocked(strategyFactory.resolveWithContext).mockReturnValue(strategy);
-      vi.mocked(errorHandler.handleError).mockReturnValue({ shouldRetry: true, reason: 'retry it' });
+      vi.mocked(errorHandler.handleError).mockReturnValue({ shouldRetry: true, outcome: TaskOutcome.RETRIED, reason: 'retry it' });
       vi.mocked(queueClient.dequeue).mockResolvedValue(task);
       stopOnReject();
 
@@ -214,6 +229,57 @@ describe('TaskPoller', () => {
     });
   });
 
+  describe('cancelled task', () => {
+    const cancelTask = (task: ReturnType<typeof buildTask>): AbortSignal => {
+      const controller = new AbortController();
+      controller.abort(new TaskCancelledError('JobAborted', task.jobId, task.id));
+      const strategy = buildMockStrategy();
+      vi.mocked(strategy.execute).mockRejectedValue(controller.signal.reason);
+      vi.mocked(strategyFactory.resolveWithContext).mockReturnValue(strategy);
+      vi.mocked(queueClient.getSignal).mockReturnValue(controller.signal);
+      vi.mocked(errorHandler.handleError).mockReturnValue({
+        shouldRetry: false,
+        outcome: TaskOutcome.CANCELLED,
+        reason: 'Task cancelled: JobAborted',
+      });
+      vi.mocked(queueClient.dequeue).mockResolvedValue(task);
+      stopOnReject();
+      return controller.signal;
+    };
+
+    it("passes the task's signal to the error handler", async () => {
+      const task = buildTask({ attempts: 1 });
+      const signal = cancelTask(task);
+
+      await poller.start();
+
+      expect(errorHandler.handleError).toHaveBeenCalledWith(expect.objectContaining({ taskId: task.id, signal }));
+    });
+
+    it('rejects a cancelled task without notifying job-tracker', async () => {
+      const task = buildTask({ attempts: 1 });
+      cancelTask(task);
+
+      await poller.start();
+
+      expect(queueClient.reject).toHaveBeenCalledWith(task.jobId, task.id, false, 'Task cancelled: JobAborted');
+      expect(jobTrackerClient.notify).not.toHaveBeenCalled();
+    });
+
+    it('records a cancelled task in the task metric', async () => {
+      const task = buildTask({ attempts: 1 });
+      cancelTask(task);
+
+      await poller.start();
+
+      const pair = pollingPairs[0]!;
+      expect((await registry.getSingleMetric('cleaner_tasks_total')?.get())?.values).toEqual([
+        // eslint-disable-next-line @typescript-eslint/naming-convention -- Prometheus label names
+        { value: 1, labels: { job_type: pair.jobType, task_type: pair.taskType, strategy: StrategyName.TILES_DELETION, status: 'cancelled' } },
+      ]);
+    });
+  });
+
   describe('metrics', () => {
     const getTasksTotal = async () => (await registry.getSingleMetric('cleaner_tasks_total')?.get())?.values;
     const expectTaskRecorded = async (strategy: string, status: string): Promise<void> => {
@@ -238,7 +304,7 @@ describe('TaskPoller', () => {
       const strategy = buildMockStrategy();
       vi.mocked(strategy.execute).mockRejectedValue(new Error('transient'));
       vi.mocked(strategyFactory.resolveWithContext).mockReturnValue(strategy);
-      vi.mocked(errorHandler.handleError).mockReturnValue({ shouldRetry: true, reason: 'retry' });
+      vi.mocked(errorHandler.handleError).mockReturnValue({ shouldRetry: true, outcome: TaskOutcome.RETRIED, reason: 'retry' });
       vi.mocked(queueClient.dequeue).mockResolvedValue(buildTask({ attempts: 1 }));
       stopOnReject();
 

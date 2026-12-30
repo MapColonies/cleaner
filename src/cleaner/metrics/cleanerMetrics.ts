@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/naming-convention -- Prometheus label names are snake_case */
 import { Counter, Gauge, Histogram, type Registry } from 'prom-client';
 import type { DeleteFailure } from '../storageProviders/iStorageProvider';
-import { BATCH_DURATION_BUCKETS_SECONDS, TASK_DURATION_BUCKETS_SECONDS, type DeletionLabels, type TaskLabels, type TaskStatus } from './constants';
+import { BATCH_DURATION_BUCKETS_SECONDS, TASK_DURATION_BUCKETS_SECONDS, type DeletionLabels, type TaskLabels, type TaskOutcome } from './constants';
 import { toFailureReason } from './failureReason';
 
 /**
@@ -83,8 +83,8 @@ export class CleanerMetrics {
     }
   }
 
-  public recordTaskCompletion({ jobType, taskType, strategy }: TaskLabels, status: TaskStatus, durationSeconds: number): void {
-    const labels = { job_type: jobType, task_type: taskType, strategy, status };
+  public recordTaskCompletion({ jobType, taskType, strategy }: TaskLabels, outcome: TaskOutcome, durationSeconds: number): void {
+    const labels = { job_type: jobType, task_type: taskType, strategy, status: outcome };
     this.tasksTotal.inc(labels);
     this.taskDuration.observe(labels, durationSeconds);
   }

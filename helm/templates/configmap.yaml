@@ -42,6 +42,16 @@ data:
   {{- with .Values.env.queue }}
   QUEUE_HEARTBEAT_INTERVAL_MS: {{ .heartbeatIntervalMs | default 1000 | quote }}
   QUEUE_DEQUEUE_INTERVAL_MS: {{ .dequeueIntervalMs | default 3000 | quote }}
+  {{- with .jobStatusPoll }}
+  QUEUE_JOB_STATUS_POLL_ENABLED: {{ .enabled | default false | quote }}
+  QUEUE_JOB_STATUS_POLL_INTERVAL_MS: {{ .intervalMs | default 10000 | quote }}
+  {{- if hasKey . "timeoutMs" }}
+  QUEUE_JOB_STATUS_POLL_TIMEOUT_MS: {{ .timeoutMs | quote }}
+  {{- end }}
+  {{- if hasKey . "jitterRatio" }}
+  QUEUE_JOB_STATUS_POLL_JITTER_RATIO: {{ .jitterRatio | quote }}
+  {{- end }}
+  {{- end }}
   {{- end }}
   {{- $jobDefinitions := fromYaml (include "common.jobDefinitions.merged" .) }}
   {{- if $jobDefinitions }}

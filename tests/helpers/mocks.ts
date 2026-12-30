@@ -5,6 +5,7 @@ import type Redis from 'ioredis';
 import { Registry } from 'prom-client';
 import { vi, type Mock } from 'vitest';
 import type { IStorageProvider, StorageProvider } from '@src/cleaner/storageProviders/iStorageProvider';
+import { TaskOutcome, CleanerMetrics } from '@src/cleaner/metrics';
 import type {
   FsConfig,
   FsStorageConfig,
@@ -14,7 +15,6 @@ import type {
   S3StorageConfig,
 } from '@src/cleaner/storageProviders/storageConfig';
 import type { ErrorHandler } from '../../src/cleaner/errors';
-import { CleanerMetrics } from '../../src/cleaner/metrics';
 import type { JobTrackerClient } from '../../src/cleaner/httpClients';
 import { StrategyName, type ITaskStrategy, type StrategyFactory } from '../../src/cleaner/strategies';
 import type { ErrorDecision, PollingPairConfig } from '../../src/cleaner/types';
@@ -49,6 +49,7 @@ export function createMockQueueClient(): QueueClient {
     ack: vi.fn().mockResolvedValue(undefined),
     reject: vi.fn().mockResolvedValue(undefined),
     updateProgress: vi.fn().mockResolvedValue(undefined),
+    getSignal: vi.fn().mockReturnValue(undefined),
   } as unknown as QueueClient;
 }
 
@@ -71,7 +72,9 @@ export function createMockStrategyFactory(): StrategyFactory {
 
 // ─── ErrorHandler ────────────────────────────────────────────────────────────
 
-export function createMockErrorHandler(defaultDecision: ErrorDecision = { shouldRetry: false, reason: 'test' }): ErrorHandler {
+export function createMockErrorHandler(
+  defaultDecision: ErrorDecision = { shouldRetry: false, outcome: TaskOutcome.FAILED, reason: 'test' }
+): ErrorHandler {
   return {
     handleError: vi.fn().mockReturnValue(defaultDecision),
   } as unknown as ErrorHandler;

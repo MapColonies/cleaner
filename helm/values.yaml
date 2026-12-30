@@ -129,6 +129,11 @@ env:
   queue:
     heartbeatIntervalMs: 1000
     dequeueIntervalMs: 3000
+    jobStatusPoll:
+      enabled: false
+      intervalMs: 10000
+      # timeoutMs: 5000 # optional; unset = mc-priority-queue's default (5000, or intervalMs if shorter)
+      # jitterRatio: 0.2 # optional; unset = mc-priority-queue's default
   jobnik:
     worker:
       concurrency: 1

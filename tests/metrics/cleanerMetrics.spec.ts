@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/naming-convention -- Prometheus label names are snake_case */
 import { describe, it, expect, beforeEach } from 'vitest';
 import { Registry, type MetricValue } from 'prom-client';
-import { CleanerMetrics, TaskStatus } from '@src/cleaner/metrics';
+import { CleanerMetrics, TaskOutcome } from '@src/cleaner/metrics';
 import type { DeleteFailure } from '@src/cleaner/storageProviders';
 
 const getValues = async (registry: Registry, name: string): Promise<MetricValue<string>[]> => {
@@ -49,7 +49,7 @@ describe('CleanerMetrics', () => {
     it('increments the task counter and observes the duration with the same labels', async () => {
       const labels = { jobType: 'Delete_Layer', taskType: 'tiles-deletion', strategy: 'delete_stored_resources' };
 
-      metrics.recordTaskCompletion(labels, TaskStatus.RETRIED, 12);
+      metrics.recordTaskCompletion(labels, TaskOutcome.RETRIED, 12);
 
       expect(await getValues(registry, 'cleaner_tasks_total')).toEqual([
         {

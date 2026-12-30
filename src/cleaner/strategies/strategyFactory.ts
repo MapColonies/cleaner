@@ -10,6 +10,7 @@ export interface TaskContext {
   taskId: string;
   jobType: string;
   taskType: string;
+  signal?: AbortSignal;
 }
 
 /**
@@ -26,7 +27,8 @@ export class StrategyFactory {
    * @throws StrategyNotFoundError if no strategy is registered for the task type
    */
   public resolveWithContext(taskContext: TaskContext): ITaskStrategy {
-    this.logger.debug({ msg: 'Resolving strategy with task context', ...taskContext });
+    const { signal, ...logContext } = taskContext;
+    this.logger.debug({ msg: 'Resolving strategy with task context', ...logContext });
 
     const jobTaskToken = getJobAndTaskToken(taskContext);
 
@@ -36,7 +38,7 @@ export class StrategyFactory {
 
     const taskContainer = container.createChildContainer();
     const taskLogger = this.logger.child({
-      ...taskContext,
+      ...logContext,
     });
 
     taskContainer.register(SERVICES.LOGGER, { useValue: taskLogger });

@@ -163,6 +163,7 @@ export class TilesDeletionStrategy implements ITaskStrategy<TilesDeletionParams>
     for (const batch of this.generateBatches(params)) {
       pendingBatches.push(batch);
       if (pendingBatches.length === this.concurrency) {
+        this.taskContext.signal?.throwIfAborted();
         const flushed = await this.flushBatches(provider, storageTarget, params.storageProvider, pendingBatches);
         processedTiles += flushed.processedTilesCount;
         deletedCount += flushed.deletedCount;
@@ -174,6 +175,7 @@ export class TilesDeletionStrategy implements ITaskStrategy<TilesDeletionParams>
     }
 
     if (pendingBatches.length > 0) {
+      this.taskContext.signal?.throwIfAborted();
       const flushed = await this.flushBatches(provider, storageTarget, params.storageProvider, pendingBatches);
       processedTiles += flushed.processedTilesCount;
       deletedCount += flushed.deletedCount;
